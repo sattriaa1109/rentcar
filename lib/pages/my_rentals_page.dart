@@ -1,0 +1,308 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../core/theme.dart';
+import '../models/rental_model.dart';
+import '../services/auth_service.dart';
+import '../services/rental_service.dart';
+import '../utils/formatter.dart';
+import 'login_page.dart';
+import 'rental_detail_page.dart';
+
+class MyRentalsPage extends StatefulWidget {
+  const MyRentalsPage({super.key});
+
+  @override
+  State<MyRentalsPage> createState() => _MyRentalsPageState();
+}
+
+class _MyRentalsPageState extends State<MyRentalsPage> with SingleTickerProviderStateMixin {
+  List<Rental> _rentals = [];
+  bool _loading = true;
+  bool _isLoggedIn = false;
+  late TabController _tabCtrl;
+
+  final _tabs = ['Semua', 'Menunggu', 'Aktif', 'Selesai'];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: _tabs.length, vsync: this);
+    _checkAndLoad();
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkAndLoad() async {
+    final loggedIn = await AuthService.isLoggedIn();
+    setState(() => _isLoggedIn = loggedIn);
+    if (loggedIn) _loadRentals();
+  }
+
+  Future<void> _loadRentals() async {
+    setState(() => _loading = true);
+    final result = await RentalService.getMyRentals();
+    if (!mounted) return;
+    if (result['success'] == true) {
+      setState(() { _rentals = result['rentals']; _loading = false; });
+    } else {
+      setState(() => _loading = false);
+    }
+  }
+
+  List<Rental> _filtered(String tab) {
+    if (tab == 'Semua') return _rentals;
+    if (tab == 'Menunggu') return _rentals.where((r) => r.status == 'pending' || r.status == 'confirmed').toList();
+    if (tab == 'Aktif') return _rentals.where((r) => r.status == 'ongoing').toList();
+    if (tab == 'Selesai') return _rentals.where((r) => r.status == 'completed' || r.status == 'cancelled').toList();
+    return _rentals;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isLoggedIn) return _buildLoginPrompt();
+
+    return Scaffold(
+      backgroundColor: AppTheme.bg,
+      appBar: AppBar(
+        title: const Text('Pesanan Saya'),
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        bottom: TabBar(
+          controller: _tabCtrl,
+          isScrollable: true,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white60,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          labelStyle: GoogleFonts.urbanist(fontWeight: FontWeight.w800, fontSize: 13),
+          unselectedLabelStyle: GoogleFonts.urbanist(fontWeight: FontWeight.w600, fontSize: 13),
+          tabs: _tabs.map((t) => Tab(text: t)).toList(),
+        ),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadRentals,
+              color: AppTheme.primary,
+              child: TabBarView(
+                controller: _tabCtrl,
+                children: _tabs.map((tab) {
+                  final list = _filtered(tab);
+                  if (list.isEmpty) return _buildEmpty(tab);
+                  return ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: list.length,
+                    itemBuilder: (_, i) => _RentalCard(
+                      rental: list[i],
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => RentalDetailPage(rentalId: list[i].id)),
+                      ).then((_) => _loadRentals()),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildEmpty(String tab) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.receipt_long_outlined, size: 64, color: AppTheme.textSecondary.withOpacity(0.3)),
+          const SizedBox(height: 16),
+          Text(
+            tab == 'Semua' ? 'Belum ada pesanan' : 'Tidak ada pesanan $tab',
+            style: GoogleFonts.urbanist(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoginPrompt() {
+    return Scaffold(
+      backgroundColor: AppTheme.bg,
+      appBar: AppBar(
+        title: const Text('Pesanan Saya'),
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        automaticallyImplyLeading: false,
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock_outline, size: 72, color: AppTheme.textSecondary.withOpacity(0.3)),
+              const SizedBox(height: 20),
+              Text(
+                'Login Diperlukan',
+                style: GoogleFonts.urbanist(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.primary),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Masuk untuk melihat riwayat pesanan Anda.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.urbanist(color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: 200,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage())).then((_) => _checkAndLoad()),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Text('Masuk', style: GoogleFonts.urbanist(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RentalCard extends StatelessWidget {
+  final Rental rental;
+  final VoidCallback onTap;
+
+  const _RentalCard({required this.rental, required this.onTap});
+
+  Color get _statusColor {
+    switch (rental.status) {
+      case 'pending': return AppTheme.warning;
+      case 'confirmed': return AppTheme.accent;
+      case 'ongoing': return AppTheme.success;
+      case 'completed': return AppTheme.textSecondary;
+      case 'cancelled': return AppTheme.error;
+      default: return AppTheme.textSecondary;
+    }
+  }
+
+  IconData get _statusIcon {
+    switch (rental.status) {
+      case 'pending': return Icons.hourglass_empty;
+      case 'confirmed': return Icons.check_circle_outline;
+      case 'ongoing': return Icons.directions_car;
+      case 'completed': return Icons.task_alt;
+      case 'cancelled': return Icons.cancel_outlined;
+      default: return Icons.info_outline;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, 3))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.directions_car, color: AppTheme.primary, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        rental.car?.name ?? 'Mobil #${rental.carId}',
+                        style: GoogleFonts.urbanist(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.primary),
+                      ),
+                      Text(
+                        rental.car?.brand ?? '',
+                        style: GoogleFonts.urbanist(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _statusColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _statusColor.withOpacity(0.4)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_statusIcon, size: 12, color: _statusColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        rental.statusLabel,
+                        style: GoogleFonts.urbanist(fontSize: 11, fontWeight: FontWeight.w700, color: _statusColor),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _infoItem(Icons.calendar_today_outlined, Formatter.date(rental.startDate)),
+                const SizedBox(width: 6),
+                const Icon(Icons.arrow_forward, size: 14, color: AppTheme.textSecondary),
+                const SizedBox(width: 6),
+                _infoItem(Icons.calendar_today_outlined, Formatter.date(rental.endDate)),
+                const Spacer(),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('${rental.totalDays} hari', style: GoogleFonts.urbanist(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w600)),
+                    Text(
+                      Formatter.currency(rental.totalPrice),
+                      style: GoogleFonts.urbanist(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.accent),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _infoItem(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: AppTheme.textSecondary),
+        const SizedBox(width: 4),
+        Text(text, style: GoogleFonts.urbanist(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+}
