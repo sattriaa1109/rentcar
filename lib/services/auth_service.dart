@@ -45,7 +45,7 @@ class AuthService {
       final response = await http.post(
         Uri.parse('${AppConstants.baseUrl}/auth/login'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'email': email, 'password': password}),
+        body: jsonEncode({'email': email.trim().toLowerCase(), 'password': password}),
       ).timeout(const Duration(seconds: 15));
 
       final data = jsonDecode(response.body);

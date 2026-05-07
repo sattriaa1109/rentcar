@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/car_service.dart';
 import '../widgets/car_card.dart';
 import 'car_detail_page.dart';
+import 'admin/admin_cars_page.dart' show CarFormSheet;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -61,6 +62,47 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _deleteCar(Car car) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Hapus Mobil', style: GoogleFonts.urbanist(fontWeight: FontWeight.w900)),
+        content: Text('Hapus "${car.name}"? Tindakan ini tidak dapat dibatalkan.',
+            style: GoogleFonts.urbanist()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Batal', style: GoogleFonts.urbanist(fontWeight: FontWeight.w700)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.error,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text('Hapus', style: GoogleFonts.urbanist(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      final result = await CarService.deleteCar(car.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+          result['success'] == true ? 'Mobil berhasil dihapus' : (result['message'] ?? 'Gagal'),
+          style: GoogleFonts.urbanist(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: result['success'] == true ? AppTheme.success : AppTheme.error,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ));
+      if (result['success'] == true) _loadData();
+    }
+  }
+
   void _applyFilter() {
     final query = _searchCtrl.text.toLowerCase();
     setState(() {
@@ -77,8 +119,23 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = _user?.isAdmin == true;
     return Scaffold(
       backgroundColor: AppTheme.bg,
+      floatingActionButton: isAdmin
+          ? FloatingActionButton.extended(
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => CarFormSheet(onSaved: _loadData),
+              ),
+              backgroundColor: AppTheme.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: Text('Tambah Mobil', style: GoogleFonts.urbanist(fontWeight: FontWeight.w800)),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _loadData,
         color: AppTheme.primary,
@@ -99,13 +156,39 @@ class _HomePageState extends State<HomePage> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, i) => CarCard(
-                      car: _filteredCars[i],
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => CarDetailPage(car: _filteredCars[i])),
-                      ).then((_) => _loadData()),
-                    ),
+                    (_, i) {
+                      final car = _filteredCars[i];
+                      final isAdmin = _user?.isAdmin == true;
+                      return CarCard(
+                        car: car,
+                        isAdmin: isAdmin,
+                        onTap: () {
+                          if (isAdmin) {
+                            // Admin tap card → buka form edit langsung
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => CarFormSheet(car: car, onSaved: _loadData),
+                            );
+                          } else {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => CarDetailPage(car: car)),
+                            ).then((_) => _loadData());
+                          }
+                        },
+                        onEdit: isAdmin
+                            ? () => showModalBottomSheet(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (_) => CarFormSheet(car: car, onSaved: _loadData),
+                                )
+                            : null,
+                        onDelete: isAdmin ? () => _deleteCar(car) : null,
+                      );
+                    },
                     childCount: _filteredCars.length,
                   ),
                 ),

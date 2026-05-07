@@ -1,7 +1,8 @@
 class AppConstants {
-  // Base URL - ganti dengan IP lokal jika di device fisik
-  static const String baseUrl = 'http://10.0.2.2:8080/api/v1';
-  // static const String baseUrl = 'http://192.168.x.x:8080/api/v1'; // untuk device fisik
+  // Base URL
+  static const String baseUrl = 'http://localhost:8081/api/v1';
+  // static const String baseUrl = 'http://10.0.2.2:8081/api/v1'; // Android emulator
+  // static const String baseUrl = 'http://192.168.x.x:8081/api/v1'; // device fisik
 
   // Colors
   static const int primaryColorValue = 0xFF0F172A;

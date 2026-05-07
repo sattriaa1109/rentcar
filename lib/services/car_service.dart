@@ -125,4 +125,48 @@ class CarService {
       return {'success': false, 'message': 'Tidak dapat terhubung ke server.'};
     }
   }
+
+  static Future<Map<String, dynamic>> uploadCarImage(int carId, String filePath) async {
+    try {
+      final token = await AuthService.getToken();
+      final uri = Uri.parse('${AppConstants.baseUrl}/cars/$carId/upload-image');
+      final request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $token';
+
+      final file = await http.MultipartFile.fromPath('image', filePath);
+      request.files.add(file);
+
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed);
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {'success': true, 'image_url': data['image_url']};
+      }
+      return {'success': false, 'message': data['message'] ?? 'Gagal upload gambar'};
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server.'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> getTopCars() async {
+    try {
+      final token = await AuthService.getToken();
+      final response = await http.get(
+        Uri.parse('${AppConstants.baseUrl}/admin/top-cars'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {'success': true, 'data': data['data']};
+      }
+      return {'success': false, 'message': data['message'] ?? 'Gagal memuat data'};
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server.'};
+    }
+  }
 }

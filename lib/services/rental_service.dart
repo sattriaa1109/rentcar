@@ -124,6 +124,42 @@ class RentalService {
     }
   }
 
+  static Future<Map<String, dynamic>> submitPayment(int rentalId, String method) async {
+    try {
+      final token = await AuthService.getToken();
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/rentals/$rentalId/payment'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({'payment_method': method}),
+      ).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {'success': true, 'rental': Rental.fromJson(data['data'])};
+      }
+      return {'success': false, 'message': data['message'] ?? 'Gagal submit pembayaran'};
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server.'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> reviewRental(int rentalId, String action, {String? reason}) async {
+    try {
+      final token = await AuthService.getToken();
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/rentals/$rentalId/review'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({'action': action, if (reason != null) 'rejection_reason': reason}),
+      ).timeout(const Duration(seconds: 15));
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {'success': true, 'rental': Rental.fromJson(data['data'])};
+      }
+      return {'success': false, 'message': data['message'] ?? 'Gagal review pesanan'};
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server.'};
+    }
+  }
+
   static Future<Map<String, dynamic>> getDashboardStats() async {
     try {
       final token = await AuthService.getToken();
@@ -138,8 +174,7 @@ class RentalService {
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
         return {'success': true, 'stats': DashboardStats.fromJson(data['data'])};
-      }
-      return {'success': false, 'message': data['message'] ?? 'Gagal memuat statistik'};
+      }      return {'success': false, 'message': data['message'] ?? 'Gagal memuat statistik'};
     } catch (e) {
       return {'success': false, 'message': 'Tidak dapat terhubung ke server.'};
     }

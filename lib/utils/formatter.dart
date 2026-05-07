@@ -31,7 +31,11 @@ class Formatter {
   }
 
   static String apiDate(DateTime dt) {
-    return DateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").format(dt.toUtc());
+    // Backend hanya menerima format YYYY-MM-DD (tanpa waktu)
+    final y = dt.year.toString().padLeft(4, '0');
+    final mo = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$mo-$d';
   }
 
   static String shortDate(DateTime dt) {
